@@ -6,7 +6,7 @@ import {
   useLocation,
   Navigate,
 } from "react-router";
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import {
   HeartPulse,
   LayoutDashboard,
@@ -21,12 +21,27 @@ import { usePortal } from "./cache/usePortal";
 import { PayloadError } from "./shared/envelope";
 import type { Session } from "./auth/session";
 import { Avatar } from "./shared/Avatar";
-import { Dashboard } from "./Dashboard";
-import { Profile } from "./auth/Profile";
-import { Users } from "./admin/Users";
-import { Patients } from "./patients/Patients";
-import { Records } from "./records/Records";
-import { Appointments } from "./appointments/Appointments";
+// Each screen is its own chunk, fetched when first shown.
+const Dashboard = lazy(() =>
+  import("./Dashboard").then((m) => ({ default: m.Dashboard })),
+);
+const Profile = lazy(() =>
+  import("./auth/Profile").then((m) => ({ default: m.Profile })),
+);
+const Users = lazy(() =>
+  import("./admin/Users").then((m) => ({ default: m.Users })),
+);
+const Patients = lazy(() =>
+  import("./patients/Patients").then((m) => ({ default: m.Patients })),
+);
+const Records = lazy(() =>
+  import("./records/Records").then((m) => ({ default: m.Records })),
+);
+const Appointments = lazy(() =>
+  import("./appointments/Appointments").then((m) => ({
+    default: m.Appointments,
+  })),
+);
 const pages = [
   ["/", "Dashboard", LayoutDashboard, "Your health at a glance", "patient"],
   [
@@ -159,41 +174,52 @@ export default function App({ session }: { session: Session }) {
                 </p>
               )
             )}
-            <Routes>
-              <Route path="/" element={<Dashboard data={data} />} />
-              <Route
-                path="/appointments"
-                element={
-                  <section className="card">
-                    <div className="heading">
-                      <h2>Upcoming appointments</h2>
-                    </div>
-                    <Appointments items={data.appointments} />
-                  </section>
-                }
-              />
-              <Route
-                path="/records"
-                element={
-                  <section className="card">
-                    <Records items={data.records} />
-                  </section>
-                }
-              />
-              <Route path="/profile" element={<Profile patient={patient!} />} />
-              <Route
-                path="/patients"
-                element={<Patients patients={data.patients} />}
-              />
-              <Route
-                path="/admin"
-                element={
-                  <section className="card">
-                    <Users users={data.users} />
-                  </section>
-                }
-              />
-            </Routes>
+            <Suspense
+              fallback={
+                <p className="loading" role="status">
+                  Loading page…
+                </p>
+              }
+            >
+              <Routes>
+                <Route path="/" element={<Dashboard data={data} />} />
+                <Route
+                  path="/appointments"
+                  element={
+                    <section className="card">
+                      <div className="heading">
+                        <h2>Upcoming appointments</h2>
+                      </div>
+                      <Appointments items={data.appointments} />
+                    </section>
+                  }
+                />
+                <Route
+                  path="/records"
+                  element={
+                    <section className="card">
+                      <Records items={data.records} />
+                    </section>
+                  }
+                />
+                <Route
+                  path="/profile"
+                  element={<Profile patient={patient!} />}
+                />
+                <Route
+                  path="/patients"
+                  element={<Patients patients={data.patients} />}
+                />
+                <Route
+                  path="/admin"
+                  element={
+                    <section className="card">
+                      <Users users={data.users} />
+                    </section>
+                  }
+                />
+              </Routes>
+            </Suspense>
           </div>
         )}
       </main>

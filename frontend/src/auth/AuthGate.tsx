@@ -11,6 +11,7 @@ import { setAuth } from "../shared/api";
 import { clearCache } from "../cache/store";
 import { rolesOf, type Session } from "./session";
 import { useIdleTimeout } from "./useIdleTimeout";
+import { useOnline } from "../pwa/useOnline";
 
 const signInState = () => ({ state: { returnTo: location.pathname } });
 
@@ -22,6 +23,7 @@ export function AuthGate({
   const auth = useAuth();
   const client = useQueryClient();
   const [ended, setEnded] = useState(false);
+  const online = useOnline();
   const token = useRef<string>(undefined);
   token.current = auth.user?.access_token;
   const renewing = useRef<Promise<string | undefined>>(undefined);
@@ -63,6 +65,7 @@ export function AuthGate({
   };
 
   const signedOut =
+    online &&
     !auth.isAuthenticated &&
     !auth.isLoading &&
     !auth.activeNavigator &&
@@ -88,6 +91,14 @@ export function AuthGate({
           signOut: () => void signOut(),
         }}
       />
+    );
+  // The app itself loads offline, but signing in needs the network.
+  if (!online)
+    return (
+      <div className="gate">
+        <h1>Haven</h1>
+        <p>Sign-in needs a connection.</p>
+      </div>
     );
   if (ended || auth.error)
     return (

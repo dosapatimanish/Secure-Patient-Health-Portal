@@ -58,41 +58,44 @@ function openPortal(granted: Role[] = [...roles], path = "/") {
   );
   return signOut;
 }
-const click = (text: string) => fireEvent.click(screen.getByText(text));
+const click = async (text: string) =>
+  fireEvent.click(await screen.findByText(text));
 
 test("dashboard, visits and record details", async () => {
   openPortal();
   screen.getByText("Loading portal…");
   await screen.findByText(/Welcome back/);
-  click("Appointments");
-  screen.getByText("West Clinic, Room 204");
-  click("Medical records");
-  click("Annual checkup");
-  screen.getByText(/Routine exam/);
+  await click("Appointments");
+  await screen.findByText("West Clinic, Room 204");
+  await click("Medical records");
+  await click("Annual checkup");
+  await screen.findByText(/Routine exam/);
 });
 test("saves profile changes across navigation", async () => {
   openPortal();
   await screen.findByText(/Welcome back/);
-  click("View profile");
-  fireEvent.change(screen.getByLabelText("Email"), {
+  await click("View profile");
+  fireEvent.change(await screen.findByLabelText("Email"), {
     target: { value: "new@example.com" },
   });
-  click("Save changes");
+  await click("Save changes");
   await screen.findByText("Changes saved");
-  click("Dashboard");
-  click("Profile");
-  screen.getByDisplayValue("new@example.com");
+  await click("Dashboard");
+  await click("Profile");
+  await screen.findByDisplayValue("new@example.com");
 });
 test("patient search and user management", async () => {
   openPortal();
   await screen.findByText(/Welcome back/);
-  click("Patient list");
-  fireEvent.change(screen.getByRole("searchbox"), {
+  await click("Patient list");
+  fireEvent.change(await screen.findByRole("searchbox"), {
     target: { value: "missing" },
   });
-  screen.getByText("No patients found.");
-  click("User admin");
-  fireEvent.click(screen.getByRole("button", { name: "Disable Maya Patel" }));
+  await screen.findByText("No patients found.");
+  await click("User admin");
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Disable Maya Patel" }),
+  );
   await screen.findByText("Patient · Inactive");
 });
 test("retries failed requests", async () => {
@@ -134,9 +137,9 @@ test("an account without a role sees no pages", async () => {
   await screen.findByText("Your account has no portal role.");
   expect(screen.getByRole("navigation").querySelector("a")).toBeNull();
 });
-test("sign out button", () => {
+test("sign out button", async () => {
   const signOut = openPortal();
-  click("Sign out");
+  await click("Sign out");
   expect(signOut).toHaveBeenCalledOnce();
 });
 

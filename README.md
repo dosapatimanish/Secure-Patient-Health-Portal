@@ -21,6 +21,7 @@ Use Node 26, npm and Docker. From the repository root:
    ```
 
 Open http://localhost:5173 in a browser with service workers enabled.
+If Keycloak was already running before an edit to `realm.json`, recreate it with `docker compose down` first.
 Sign in as `patient`, `doctor` or `admin`. Their local demo passwords are in `keycloak/realm.json`.
 Keycloak runs at http://localhost:8180 in development mode. Do not expose it to a network.
 
@@ -42,3 +43,30 @@ Keycloak imports `realm.json` only when the realm does not exist. After editing 
 `docker compose down` and start again.
 
 Run `npm test` and `npm run build` in frontend to verify the demo.
+
+## Production build
+
+```sh
+cd frontend
+npm run build
+npm run preview
+```
+
+Open http://localhost:4173. The build has no mock in the browser: the preview server answers
+`/api` with the same handlers. A service worker caches static files only, so the app opens
+offline (sign-in still needs a connection) and asks before switching to a new version.
+
+## Performance
+
+Lighthouse, performance category, default mobile throttling, median of 3 runs. Measured on the
+signed-in dashboard, including the redirect through local Keycloak.
+
+| | Score | First paint | Largest paint | Blocking time | Transferred |
+|---|---|---|---|---|---|
+| First load, before | 83 | 2.9 s | 3.6 s | 71 ms | 277 KB |
+| First load, after | 90 | 2.2 s | 2.7 s | 76 ms | 147 KB |
+| Repeat load, before | 97 | 1.6 s | 2.0 s | 69 ms | 3 KB |
+| Repeat load, after | 95 | 0.7 s | 1.1 s | 71 ms | 22 KB |
+
+Much of the gain comes from leaving the mock out of the bundle. Repeat loads transfer more than
+before because API calls now cross the network instead of being answered inside the browser.

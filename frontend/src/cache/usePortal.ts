@@ -21,6 +21,8 @@ export function usePortal(userId: string, roles: string[]) {
     queryKey: ["saved", userId, id],
     queryFn: async () => (await cache!.read<Portal>(id)) ?? null,
     enabled: !!cache,
+    // Reading the local copy does not need a connection.
+    networkMode: "always",
     staleTime: Infinity,
     retry: false,
   });
