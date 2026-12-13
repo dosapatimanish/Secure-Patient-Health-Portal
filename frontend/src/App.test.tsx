@@ -27,6 +27,7 @@ afterAll(() => server.close());
 // Unsigned token in Keycloak's shape, accepted by the mock API only.
 function token(granted: readonly string[], lifetime = 300) {
   const claims = {
+    sub: "user-1",
     exp: Math.floor(Date.now() / 1000) + lifetime,
     realm_access: { roles: granted },
   };
@@ -44,7 +45,14 @@ function openPortal(granted: Role[] = [...roles], path = "/") {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter initialEntries={[path]}>
-        <App session={{ name: "Test User", roles: granted, signOut }} />
+        <App
+          session={{
+            userId: "user-1",
+            name: "Test User",
+            roles: granted,
+            signOut,
+          }}
+        />
       </MemoryRouter>
     </QueryClientProvider>,
   );

@@ -13,7 +13,7 @@ let auth: Auth = {
 export function setAuth(next: Auth) {
   auth = next;
 }
-export async function portal(path = "portal", body?: object): Promise<Portal> {
+async function request<T>(path: string, body?: object): Promise<T> {
   const send = (token?: string) =>
     fetch(location.origin + "/api/" + path, {
       method: body ? "PATCH" : "GET",
@@ -33,6 +33,9 @@ export async function portal(path = "portal", body?: object): Promise<Portal> {
   if (!response.ok) throw Error("Request failed");
   return response.json();
 }
+export const portal = (path = "portal", body?: object) =>
+  request<Portal>(path, body);
+export const cacheKey = () => request<{ key: string }>("cache-key");
 export function useSave() {
   const client = useQueryClient();
   return useMutation({

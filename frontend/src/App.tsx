@@ -7,7 +7,6 @@ import {
   Navigate,
 } from "react-router";
 import { useEffect } from "react";
-import { useQuery } from "@tanstack/react-query";
 import {
   HeartPulse,
   LayoutDashboard,
@@ -18,7 +17,7 @@ import {
   ShieldCheck,
   LogOut,
 } from "lucide-react";
-import { portal } from "./shared/api";
+import { usePortal } from "./cache/usePortal";
 import type { Session } from "./auth/session";
 import { Avatar } from "./shared/Avatar";
 import { Dashboard } from "./Dashboard";
@@ -49,11 +48,10 @@ const pages = [
 ] as const;
 export default function App({ session }: { session: Session }) {
   const { pathname } = useLocation();
-  const { data, isError, refetch } = useQuery({
-    queryKey: ["portal"],
-    queryFn: () => portal(),
-    retry: false,
-  });
+  const { data, fromCache, isError, refetch } = usePortal(
+    session.userId,
+    session.roles,
+  );
   const allowed = pages.filter((p) => session.roles.includes(p[4]));
   const home = allowed[0]?.[0];
   const patient = session.roles.includes("patient")
@@ -134,7 +132,7 @@ export default function App({ session }: { session: Session }) {
           </div>
         ) : !match || !page ? (
           <Navigate replace to={home} />
-        ) : isError ? (
+        ) : isError && !data ? (
           <div role="alert">
             Unable to load portal.{" "}
             <button onClick={() => refetch()}>Retry</button>
@@ -147,6 +145,18 @@ export default function App({ session }: { session: Session }) {
           <p className="empty">No patient profile available.</p>
         ) : (
           <div className="page" key={pathname}>
+            {isError ? (
+              <div role="alert">
+                Couldn’t refresh. Showing saved data.{" "}
+                <button onClick={() => refetch()}>Retry</button>
+              </div>
+            ) : (
+              fromCache && (
+                <p className="notice" role="status">
+                  Showing saved data while updating…
+                </p>
+              )
+            )}
             <Routes>
               <Route path="/" element={<Dashboard data={data} />} />
               <Route

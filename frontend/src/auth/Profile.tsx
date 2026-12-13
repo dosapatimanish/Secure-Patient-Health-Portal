@@ -28,6 +28,7 @@ export function Profile({ patient: p }: { patient: Patient }) {
           <label>
             Email
             <input
+              key={p.email}
               name="email"
               type="email"
               autoComplete="email"
@@ -38,6 +39,7 @@ export function Profile({ patient: p }: { patient: Patient }) {
           <label>
             Phone
             <input
+              key={p.phone}
               name="phone"
               type="tel"
               autoComplete="tel"

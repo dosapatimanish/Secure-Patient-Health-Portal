@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 export const idleLimit = 15 * 60 * 1000;
 // A timestamp shared by all tabs, so activity in one keeps the others signed in.
 const key = "haven:last-activity";
+export const lastActivity = () => Number(localStorage.getItem(key));
 export function useIdleTimeout(onIdle: () => void, limit = idleLimit) {
   const callback = useRef(onIdle);
   callback.current = onIdle;
@@ -13,7 +14,7 @@ export function useIdleTimeout(onIdle: () => void, limit = idleLimit) {
       localStorage.setItem(key, String(written));
     };
     const expired = () => {
-      if (!done && Date.now() - Number(localStorage.getItem(key)) >= limit) {
+      if (!done && Date.now() - lastActivity() >= limit) {
         done = true;
         callback.current();
       }

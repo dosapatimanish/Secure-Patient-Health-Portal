@@ -8,6 +8,7 @@ import {
 import { hasAuthParams, useAuth } from "react-oidc-context";
 import { useQueryClient } from "@tanstack/react-query";
 import { setAuth } from "../shared/api";
+import { clearCache } from "../cache/store";
 import { rolesOf, type Session } from "./session";
 import { useIdleTimeout } from "./useIdleTimeout";
 
@@ -24,11 +25,14 @@ export function AuthGate({
   const token = useRef<string>(undefined);
   token.current = auth.user?.access_token;
   const renewing = useRef<Promise<string | undefined>>(undefined);
-  const { removeUser, signinRedirect, signinSilent, events } = auth;
+  const { removeUser, signinRedirect, signinSilent, signoutRedirect, events } =
+    auth;
+  const channel = useRef<BroadcastChannel>(undefined);
 
   const expire = useCallback(() => {
     setEnded(true);
     client.clear();
+    void clearCache().catch(() => {});
     void removeUser();
   }, [client, removeUser]);
 
@@ -43,6 +47,20 @@ export function AuthGate({
   });
 
   useEffect(() => events.addAccessTokenExpired(expire), [events, expire]);
+
+  // Signing out in one tab ends the others, so they cannot refill the cache.
+  useEffect(() => {
+    const other = new BroadcastChannel("haven-auth");
+    other.onmessage = expire;
+    channel.current = other;
+    return () => other.close();
+  }, [expire]);
+
+  const signOut = async () => {
+    channel.current?.postMessage("signed-out");
+    await clearCache().catch(() => {});
+    await signoutRedirect();
+  };
 
   const signedOut =
     !auth.isAuthenticated &&
@@ -64,9 +82,10 @@ export function AuthGate({
       <SignedIn
         children={children}
         session={{
+          userId: auth.user?.profile.sub ?? "",
           name: auth.user?.profile.name ?? "Signed in",
           roles: rolesOf(auth.user?.access_token),
-          signOut: () => void auth.signoutRedirect(),
+          signOut: () => void signOut(),
         }}
       />
     );

@@ -1,11 +1,13 @@
 export const roles = ["patient", "doctor", "admin"] as const;
 export type Role = (typeof roles)[number];
 export interface Session {
+  userId: string;
   name: string;
   roles: Role[];
   signOut: () => void;
 }
 interface Claims {
+  sub?: string;
   exp?: number;
   realm_access?: { roles?: string[] };
 }

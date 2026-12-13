@@ -29,9 +29,27 @@ function view(data: Portal, roles: Role[]): Portal {
   };
 }
 
+// Demo only: derived from the user ID so it survives reloads without being
+// stored. Anyone can compute it. The Phase 6 server holds real random keys.
+async function demoKey(user: string) {
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode("haven-demo-cache-key:" + user),
+  );
+  return btoa(String.fromCharCode(...new Uint8Array(digest)));
+}
+
 export function handlers() {
   const data = demo();
   return [
+    http.get("*/api/cache-key", async ({ request }) => {
+      const roles = authorize(request);
+      if (roles instanceof Response) return roles;
+      const token = request.headers.get("Authorization")!.slice(7);
+      const user = readClaims(token)?.sub;
+      if (!user) return new HttpResponse(null, { status: 401 });
+      return HttpResponse.json({ key: await demoKey(user) });
+    }),
     http.get("*/api/portal", ({ request }) => {
       const roles = authorize(request);
       if (roles instanceof Response) return roles;

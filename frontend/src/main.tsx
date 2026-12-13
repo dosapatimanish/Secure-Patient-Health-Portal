@@ -7,8 +7,12 @@ import { handlers } from "./shared/mock";
 import { oidcConfig } from "./auth/oidc";
 import { AuthGate } from "./auth/AuthGate";
 import App from "./App";
+import { idleLimit, lastActivity } from "./auth/useIdleTimeout";
+import { clearCache } from "./cache/store";
 import "./style.css";
 const root = createRoot(document.getElementById("root")!);
+// The idle timeout may have passed while the portal was closed.
+if (Date.now() - lastActivity() >= idleLimit) void clearCache().catch(() => {});
 setupWorker(...handlers())
   .start({ onUnhandledFrame: "bypass" })
   .then(() => {

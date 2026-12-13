@@ -28,6 +28,11 @@ Each role sees only its own screens. You are signed out after 15 minutes without
 Role checks in the browser and in the mock API only demonstrate behaviour: the mock cannot
 verify token signatures. Server-side enforcement comes with the Phase 6 backend.
 
+API responses are cached in IndexedDB, encrypted with AES-GCM, so repeat loads show data at once.
+The cache is deleted on sign-out, idle timeout and user change, and entries expire after 8 hours.
+This protects data at rest, not against malicious script running in the page. The mock API
+derives the cache key from the user ID, so the demo cache is not secret.
+
 Use fictional data only. MSW keeps changes in memory until reload.
 Keycloak imports `realm.json` only when the realm does not exist. After editing it, run
 `docker compose down` and start again.
