@@ -36,6 +36,7 @@ export function usePortal(userId: string, roles: string[]) {
     data: live.data ?? saved.data ?? undefined,
     fromCache: !live.data && !!saved.data,
     isError: live.isError,
+    error: live.error,
     refetch: live.refetch,
   };
 }

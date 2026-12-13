@@ -33,6 +33,10 @@ The cache is deleted on sign-out, idle timeout and user change, and entries expi
 This protects data at rest, not against malicious script running in the page. The mock API
 derives the cache key from the user ID, so the demo cache is not secret.
 
+Portal data and saved changes also travel as AES-GCM envelopes (`kid`, `iv`, `data`), bound to
+the user, method and path. This is a second layer on top of HTTPS, not a replacement: the key
+itself is delivered over HTTPS.
+
 Use fictional data only. MSW keeps changes in memory until reload.
 Keycloak imports `realm.json` only when the realm does not exist. After editing it, run
 `docker compose down` and start again.

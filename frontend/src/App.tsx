@@ -18,6 +18,7 @@ import {
   LogOut,
 } from "lucide-react";
 import { usePortal } from "./cache/usePortal";
+import { PayloadError } from "./shared/envelope";
 import type { Session } from "./auth/session";
 import { Avatar } from "./shared/Avatar";
 import { Dashboard } from "./Dashboard";
@@ -48,12 +49,13 @@ const pages = [
 ] as const;
 export default function App({ session }: { session: Session }) {
   const { pathname } = useLocation();
-  const { data, fromCache, isError, refetch } = usePortal(
+  const { data, fromCache, isError, error, refetch } = usePortal(
     session.userId,
     session.roles,
   );
   const allowed = pages.filter((p) => session.roles.includes(p[4]));
   const home = allowed[0]?.[0];
+  const reason = error instanceof PayloadError ? error.message + " " : "";
   const patient = session.roles.includes("patient")
     ? data?.patients[0]
     : undefined;
@@ -134,7 +136,7 @@ export default function App({ session }: { session: Session }) {
           <Navigate replace to={home} />
         ) : isError && !data ? (
           <div role="alert">
-            Unable to load portal.{" "}
+            Unable to load portal. {reason}
             <button onClick={() => refetch()}>Retry</button>
           </div>
         ) : !data ? (
@@ -147,7 +149,7 @@ export default function App({ session }: { session: Session }) {
           <div className="page" key={pathname}>
             {isError ? (
               <div role="alert">
-                Couldn’t refresh. Showing saved data.{" "}
+                Couldn’t refresh. {reason}Showing saved data.{" "}
                 <button onClick={() => refetch()}>Retry</button>
               </div>
             ) : (

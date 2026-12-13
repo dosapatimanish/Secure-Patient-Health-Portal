@@ -1,5 +1,8 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { Portal } from "./data";
+import { importKey } from "../cache/crypto";
+import { readClaims } from "../auth/session";
+import { PayloadError, seal, unseal, type PayloadKey } from "./envelope";
 export interface Auth {
   token: () => string | undefined;
   renew: () => Promise<string | undefined>;
@@ -13,7 +16,8 @@ let auth: Auth = {
 export function setAuth(next: Auth) {
   auth = next;
 }
-async function request<T>(path: string, body?: object): Promise<T> {
+// Sends with the current token and returns the parsed JSON body.
+async function request(path: string, body?: object): Promise<unknown> {
   const send = (token?: string) =>
     fetch(location.origin + "/api/" + path, {
       method: body ? "PATCH" : "GET",
@@ -31,11 +35,55 @@ async function request<T>(path: string, body?: object): Promise<T> {
     if (response.status === 401) auth.expire();
   }
   if (!response.ok) throw Error("Request failed");
-  return response.json();
+  return response.json().catch(() => {
+    throw new PayloadError();
+  });
 }
-export const portal = (path = "portal", body?: object) =>
-  request<Portal>(path, body);
-export const cacheKey = () => request<{ key: string }>("cache-key");
+const currentUser = () => readClaims(auth.token())?.sub ?? "";
+
+export const cacheKey = () => request("cache-key") as Promise<{ key: string }>;
+
+// The payload key arrives over HTTPS and is held only in memory.
+let held: { user: string; key: Promise<PayloadKey> } | undefined;
+export function forgetPayloadKey() {
+  held = undefined;
+}
+function payloadKey(user: string) {
+  if (held?.user !== user) {
+    const key = (async () => {
+      const issued = (await request("payload-key")) as {
+        kid: string;
+        key: string;
+      };
+      return { kid: issued.kid, key: await importKey(issued.key) };
+    })();
+    held = { user, key };
+    key.catch(forgetPayloadKey);
+  }
+  return held.key;
+}
+
+// Every sensitive body is sealed and opened here, so screens never see it.
+export async function portal(path = "portal", body?: object): Promise<Portal> {
+  const user = currentUser();
+  const key = await payloadKey(user);
+  const method = body ? "PATCH" : "GET";
+  const sealed =
+    body &&
+    (await seal(key, body, { direction: "request", method, path, user }));
+  try {
+    return await unseal<Portal>(key, await request(path, sealed), {
+      direction: "response",
+      method,
+      path,
+      user,
+    });
+  } catch (error) {
+    // The key may be out of date: fetch a new one on the next attempt.
+    if (error instanceof PayloadError) forgetPayloadKey();
+    throw error;
+  }
+}
 export function useSave() {
   const client = useQueryClient();
   return useMutation({
