@@ -1,0 +1,190 @@
+import {
+  NavLink,
+  Link,
+  Routes,
+  Route,
+  useLocation,
+  Navigate,
+} from "react-router";
+import { useEffect } from "react";
+import { useQuery } from "@tanstack/react-query";
+import {
+  HeartPulse,
+  LayoutDashboard,
+  CalendarDays,
+  Files,
+  UserRound,
+  UsersRound,
+  ShieldCheck,
+  LogOut,
+} from "lucide-react";
+import { portal } from "./shared/api";
+import type { Session } from "./auth/session";
+import { Avatar } from "./shared/Avatar";
+import { Dashboard } from "./Dashboard";
+import { Profile } from "./auth/Profile";
+import { Users } from "./admin/Users";
+import { Patients } from "./patients/Patients";
+import { Records } from "./records/Records";
+import { Appointments } from "./appointments/Appointments";
+const pages = [
+  ["/", "Dashboard", LayoutDashboard, "Your health at a glance", "patient"],
+  [
+    "/appointments",
+    "Appointments",
+    CalendarDays,
+    "Your scheduled visits",
+    "patient",
+  ],
+  ["/records", "Medical records", Files, "Results and visit notes", "patient"],
+  ["/profile", "Profile", UserRound, "Manage your details", "patient"],
+  [
+    "/patients",
+    "Patient list",
+    UsersRound,
+    "Find a patient and get in touch",
+    "doctor",
+  ],
+  ["/admin", "User admin", ShieldCheck, "Control who has access", "admin"],
+] as const;
+export default function App({ session }: { session: Session }) {
+  const { pathname } = useLocation();
+  const { data, isError, refetch } = useQuery({
+    queryKey: ["portal"],
+    queryFn: () => portal(),
+    retry: false,
+  });
+  const allowed = pages.filter((p) => session.roles.includes(p[4]));
+  const home = allowed[0]?.[0];
+  const patient = session.roles.includes("patient")
+    ? data?.patients[0]
+    : undefined;
+  const name = patient?.name ?? session.name;
+  const match = pages.find(([path]) => path === pathname);
+  const page = allowed.find(([path]) => path === pathname);
+  // "/" is the patient dashboard; other roles are sent to their own first page.
+  const denied = !!match && !page && pathname !== "/";
+  const title = denied ? "Access denied" : page?.[1];
+  useEffect(() => {
+    document.title = title ? `${title} · Haven` : "Haven Health Portal";
+    document.documentElement.scrollTop = 0;
+  }, [title]);
+  return (
+    <>
+      <a className="skip" href="#content">
+        Skip to content
+      </a>
+      <aside>
+        <div className="brand">
+          <span className="logo">
+            <HeartPulse size={22} />
+          </span>
+          Haven
+        </div>
+        <nav aria-label="Main">
+          {allowed.map(([path, name, Icon, , role], i) => (
+            <div key={path}>
+              {allowed[i - 1]?.[4] !== role && (
+                <small>{role[0].toUpperCase() + role.slice(1)}</small>
+              )}
+              <NavLink to={path}>
+                <Icon size={20} />
+                {name}
+              </NavLink>
+            </div>
+          ))}
+        </nav>
+        <footer>
+          <span className="dot" /> Demo mode · Fictional data
+        </footer>
+      </aside>
+      <main id="content" tabIndex={-1}>
+        <header>
+          <div>
+            <h1>{title}</h1>
+            <p>{page?.[3]}</p>
+          </div>
+          <div className="account">
+            {patient ? (
+              <Link
+                className="user"
+                to="/profile"
+                aria-label={"Profile of " + name}
+              >
+                <Avatar name={name} />
+                <span>{name}</span>
+              </Link>
+            ) : (
+              <div className="user">
+                <Avatar name={name} />
+                <span>{name}</span>
+              </div>
+            )}
+            <button className="quiet" onClick={session.signOut}>
+              <LogOut size={16} /> Sign out
+            </button>
+          </div>
+        </header>
+        {!home ? (
+          <p className="empty">Your account has no portal role.</p>
+        ) : denied ? (
+          <div className="card empty">
+            <p>You don’t have access to this page.</p>
+            <Link to={home}>Go to your home page</Link>
+          </div>
+        ) : !match || !page ? (
+          <Navigate replace to={home} />
+        ) : isError ? (
+          <div role="alert">
+            Unable to load portal.{" "}
+            <button onClick={() => refetch()}>Retry</button>
+          </div>
+        ) : !data ? (
+          <p className="loading" role="status">
+            Loading portal…
+          </p>
+        ) : page[4] === "patient" && !patient ? (
+          <p className="empty">No patient profile available.</p>
+        ) : (
+          <div className="page" key={pathname}>
+            <Routes>
+              <Route path="/" element={<Dashboard data={data} />} />
+              <Route
+                path="/appointments"
+                element={
+                  <section className="card">
+                    <div className="heading">
+                      <h2>Upcoming appointments</h2>
+                    </div>
+                    <Appointments items={data.appointments} />
+                  </section>
+                }
+              />
+              <Route
+                path="/records"
+                element={
+                  <section className="card">
+                    <Records items={data.records} />
+                  </section>
+                }
+              />
+              <Route path="/profile" element={<Profile patient={patient!} />} />
+              <Route
+                path="/patients"
+                element={<Patients patients={data.patients} />}
+              />
+              <Route
+                path="/admin"
+                element={
+                  <section className="card">
+                    <Users users={data.users} />
+                  </section>
+                }
+              />
+            </Routes>
+          </div>
+        )}
+      </main>
+    </>
+  );
+}

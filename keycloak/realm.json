@@ -1,0 +1,100 @@
+{
+  "realm": "haven",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "bruteForceProtected": true,
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 900,
+  "ssoSessionMaxLifespan": 28800,
+  "roles": {
+    "realm": [
+      {
+        "name": "patient"
+      },
+      {
+        "name": "doctor"
+      },
+      {
+        "name": "admin"
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "haven-portal",
+      "enabled": true,
+      "publicClient": true,
+      "protocol": "openid-connect",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "http://localhost:5173/*"
+      ],
+      "webOrigins": [
+        "http://localhost:5173"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:5173/*"
+      }
+    }
+  ],
+  "users": [
+    {
+      "username": "patient",
+      "firstName": "Maya",
+      "lastName": "Patel",
+      "email": "patient@example.com",
+      "emailVerified": true,
+      "enabled": true,
+      "realmRoles": [
+        "patient"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Demo-22N4hNTX",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "doctor",
+      "firstName": "Sarah",
+      "lastName": "Kim",
+      "email": "doctor@example.com",
+      "emailVerified": true,
+      "enabled": true,
+      "realmRoles": [
+        "doctor"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Demo-NjvAuNUN",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "admin",
+      "firstName": "Alex",
+      "lastName": "Green",
+      "email": "admin@example.com",
+      "emailVerified": true,
+      "enabled": true,
+      "realmRoles": [
+        "admin"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Demo-OA75du5t",
+          "temporary": false
+        }
+      ]
+    }
+  ]
+}
