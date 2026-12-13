@@ -1,89 +1,124 @@
 # Secure-Patient-Health-Portal
-Healthcare portal built with React, TypeScript and Spring Boot, with Keycloak OIDC login (PKCE), role-based access control, PostgreSQL and Docker.
 
-## Run the demo
+Healthcare portal built with React, TypeScript and Spring Boot, with Keycloak OIDC login (PKCE),
+role-based access control, PostgreSQL and Docker. **A demo: use fictional data only.**
 
-Use Node 26, npm and Docker. From the repository root:
+## Architecture
 
-1. Copy `.env.example` to `.env` and set `KEYCLOAK_ADMIN_PASSWORD`.
-2. Start Keycloak (first start takes about a minute):
+```mermaid
+flowchart LR
+    B["Browser<br/>React app, encrypted IndexedDB cache"]
+    subgraph compose["Docker Compose"]
+        W["web: nginx<br/>HTTPS, security headers"]
+        K["keycloak<br/>sign-in and roles"]
+        A["backend: Spring Boot<br/>access control, audit log"]
+        D[("db: PostgreSQL<br/>encrypted columns")]
+        I["init<br/>secrets and certificate"]
+    end
+    B -- "https :8443 (app, /api)" --> W
+    B -- "https :8444 (OIDC + PKCE)" --> W
+    W -- "/api" --> A
+    W --> K
+    A -- "token signing keys" --> K
+    A --> D
+    I -. "volumes" .-> W
+    I -. "volumes" .-> A
+    I -. "volumes" .-> K
+    I -. "volumes" .-> D
+```
 
-   ```sh
-   docker compose up -d
-   ```
+## Start everything
 
-3. Start the portal:
+Needs Docker only. From a fresh clone:
 
-   ```sh
-   cd frontend
-   npm ci
-   npm run dev
-   ```
+```sh
+docker compose up -d --build --wait
+```
 
-Open http://localhost:5173 in a browser with service workers enabled.
-If Keycloak was already running before an edit to `realm.json`, recreate it with `docker compose down` first.
+Open https://localhost:8443. The first start takes a few minutes. Secrets and a certificate are
+generated on that start, so there is nothing to configure.
+
+The certificate is self-signed, so the browser warns once for port 8443 and once for 8444. Offline
+support needs a trusted certificate. To trust this one, copy it out and import it as a trusted root
+in your operating system, and remove it again when you are done:
+
+```sh
+docker compose cp web:/tls/cert.pem haven-cert.pem
+```
+
+## Demo steps
+
 Sign in as `patient`, `doctor` or `admin`. Their local demo passwords are in `keycloak/realm.json`.
-Keycloak runs at http://localhost:8180 in development mode. Do not expose it to a network.
 
-Each role sees only its own screens. You are signed out after 15 minutes without activity.
-Role checks in the browser and in the mock API only demonstrate behaviour: the mock cannot
-verify token signatures. Server-side enforcement comes with the Phase 6 backend.
+1. **patient:** see the dashboard, open a medical record, save your contact details.
+2. **doctor:** see the three assigned patients. A fourth patient exists but is not assigned.
+3. **admin:** disable the doctor account, then enable it. A disabled account gets no data.
+4. Open another role's URL, such as `/admin` as the patient: access is denied.
+5. In developer tools, check that API bodies and IndexedDB hold only ciphertext.
+6. See who accessed what: `docker compose logs backend | grep haven.audit`
+7. Sign out: the cache is deleted and Keycloak asks for a password again.
 
-API responses are cached in IndexedDB, encrypted with AES-GCM, so repeat loads show data at once.
-The cache is deleted on sign-out, idle timeout and user change, and entries expire after 8 hours.
-This protects data at rest, not against malicious script running in the page. The mock API
-derives the cache key from the user ID, so the demo cache is not secret.
+Stop with `docker compose down`. Add `-v` to also erase the database, secrets and certificate.
+After editing `keycloak/realm.json`, run `docker compose down` first so it is imported again.
 
-Portal data and saved changes also travel as AES-GCM envelopes (`kid`, `iv`, `data`), bound to
-the user, method and path. This is a second layer on top of HTTPS, not a replacement: the key
-itself is delivered over HTTPS.
+## Security notes
 
-Use fictional data only. MSW keeps changes in memory until reload.
-Keycloak imports `realm.json` only when the realm does not exist. After editing it, run
-`docker compose down` and start again.
+- The API checks token signature, expiry, issuer and audience, then role, account status and
+  ownership. Screen checks in the browser only control what is shown.
+- Tokens stay in memory. You are signed out after 15 minutes without activity.
+- Names, contact details and medical text are AES-GCM encrypted in the database and in the browser
+  cache. Dates, roles and record links are not.
+- API bodies are also sealed with AES-GCM. This is a second layer: HTTPS protects the key itself.
+- Encryption does not stop malicious script running in the page. A Content Security Policy
+  reduces that risk.
+- HSTS is sent for real host names only, never for `localhost`, so it cannot break local dev servers.
+- This is **not a production setup**: Keycloak runs in development mode with public demo passwords,
+  the certificate is self-signed, and ports 8180 (Keycloak) and 5433 (PostgreSQL) are open to the
+  local machine for development.
 
-Run `npm test` and `npm run build` in frontend to verify the demo.
+## Development
 
-## Real backend
-
-Needs Java 25. Copy the new entries from `.env.example` into `.env`, then:
-
-```sh
-docker compose up -d
-cd backend
-./mvnw spring-boot:run      # API on http://127.0.0.1:8090
-cd ../frontend
-npm run dev:api             # portal on http://localhost:5173, mock turned off
-```
-
-On Windows PowerShell use `.\mvnw.cmd`. `./mvnw test` runs the API tests against a
-throwaway PostgreSQL container.
-
-The API checks token signature, expiry, issuer and audience, then role, account status and
-ownership: patients read only their own records, doctors only their assigned patients. Names,
-contact details and medical text are AES-GCM encrypted in the database; dates, roles and record
-links are not. Per-user payload and cache keys are derived from a master key that stays on the
-server. Each read and change is logged by user and record ID under `haven.audit`, without
-names or medical content.
-
-Demo data loads once into an empty database. `docker compose down -v` erases it.
-
-## Production build
+Needs Node 26, Docker and, for the backend, Java 25. Copy `.env.example` to `.env` and fill it in,
+then start only the services the dev servers need:
 
 ```sh
+docker compose up -d db keycloak
 cd frontend
-npm run build
-npm run preview
+npm ci
+npm run dev                 # http://localhost:5173 with an in-browser mock API
 ```
 
-Open http://localhost:4173. The build has no mock in the browser: the preview server answers
-`/api` with the same handlers. A service worker caches static files only, so the app opens
-offline (sign-in still needs a connection) and asks before switching to a new version.
+For the real backend instead of the mock:
+
+```sh
+cd backend
+./mvnw spring-boot:run      # PowerShell: .\mvnw.cmd spring-boot:run
+# in another terminal
+cd frontend
+npm run dev:api             # http://localhost:5173, mock turned off
+```
+
+The mock API derives its keys from the user ID, so its cache is not secret.
+
+`npm run build` then `npm run preview` serves the production build with a mock API on
+http://localhost:4173.
+
+## Tests
+
+| What | Command | Needs |
+|---|---|---|
+| Frontend | `cd frontend && npm test` | Node |
+| API, including forbidden access | `cd backend && ./mvnw test` | Java, Docker |
+| End to end | `cd e2e && npm ci && npx playwright install chromium && npx playwright test` | the running stack |
+
+To use an installed browser instead of downloading one, set `PLAYWRIGHT_CHANNEL=msedge` or `chrome`.
+GitHub Actions runs all three on pull requests and on `main`.
 
 ## Performance
 
-Lighthouse, performance category, default mobile throttling, median of 3 runs. Measured on the
-signed-in dashboard, including the redirect through local Keycloak.
+Measured in Phase 5 on the production build, before the real backend and HTTPS. Lighthouse,
+performance category, default mobile throttling, median of 3 runs, signed-in dashboard including
+the redirect through local Keycloak.
 
 | | Score | First paint | Largest paint | Blocking time | Transferred |
 |---|---|---|---|---|---|

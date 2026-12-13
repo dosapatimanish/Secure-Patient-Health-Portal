@@ -34,3 +34,8 @@ coverage/
 
 # Backend
 target/
+
+# Playwright
+test-results/
+playwright-report/
+haven-cert.pem

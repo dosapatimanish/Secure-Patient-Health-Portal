@@ -6,7 +6,9 @@ import {
 import type { AuthProviderProps } from "react-oidc-context";
 // Authorization code flow with PKCE (S256, the library default). No client secret.
 export const oidcConfig: AuthProviderProps = {
-  authority: "http://localhost:8180/realms/haven",
+  // The Docker build points this at Keycloak behind HTTPS.
+  authority:
+    import.meta.env.VITE_OIDC_AUTHORITY ?? "http://localhost:8180/realms/haven",
   client_id: "haven-portal",
   redirect_uri: location.origin + "/",
   post_logout_redirect_uri: location.origin + "/",
