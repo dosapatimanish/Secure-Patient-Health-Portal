@@ -1,0 +1,29 @@
+spring:
+  config:
+    # Secrets live in the repository's .env file, which Git ignores.
+    import: optional:file:../.env[.properties]
+  datasource:
+    url: jdbc:postgresql://localhost:5433/haven
+    username: haven
+    password: ${HAVEN_DB_PASSWORD}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+server:
+  address: 127.0.0.1
+  port: 8090
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+haven:
+  issuer: http://localhost:8180/realms/haven
+  jwk-set-uri: http://localhost:8180/realms/haven/protocol/openid-connect/certs
+  audience: haven-api
+  # Master keys: base64, 32 bytes each. Never commit them.
+  payload-key: ${HAVEN_PAYLOAD_KEY}
+  db-key: ${HAVEN_DB_KEY}
+  # Fictional patients for local use. Loaded once, into an empty database.
+  demo-data: true

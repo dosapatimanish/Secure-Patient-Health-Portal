@@ -44,6 +44,30 @@ Keycloak imports `realm.json` only when the realm does not exist. After editing 
 
 Run `npm test` and `npm run build` in frontend to verify the demo.
 
+## Real backend
+
+Needs Java 25. Copy the new entries from `.env.example` into `.env`, then:
+
+```sh
+docker compose up -d
+cd backend
+./mvnw spring-boot:run      # API on http://127.0.0.1:8090
+cd ../frontend
+npm run dev:api             # portal on http://localhost:5173, mock turned off
+```
+
+On Windows PowerShell use `.\mvnw.cmd`. `./mvnw test` runs the API tests against a
+throwaway PostgreSQL container.
+
+The API checks token signature, expiry, issuer and audience, then role, account status and
+ownership: patients read only their own records, doctors only their assigned patients. Names,
+contact details and medical text are AES-GCM encrypted in the database; dates, roles and record
+links are not. Per-user payload and cache keys are derived from a master key that stays on the
+server. Each read and change is logged by user and record ID under `haven.audit`, without
+names or medical content.
+
+Demo data loads once into an empty database. `docker compose down -v` erases it.
+
 ## Production build
 
 ```sh

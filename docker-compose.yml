@@ -1,5 +1,19 @@
 name: haven
 services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: haven
+      POSTGRES_USER: haven
+      POSTGRES_PASSWORD: ${HAVEN_DB_PASSWORD:?Set it in .env}
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - haven-db:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "haven", "-d", "haven"]
+      interval: 5s
+      retries: 20
   keycloak:
     image: quay.io/keycloak/keycloak:26.4
     # Development mode: plain HTTP, local machine only.
@@ -11,3 +25,5 @@ services:
       - "127.0.0.1:8180:8080"
     volumes:
       - ./keycloak/realm.json:/opt/keycloak/data/import/haven-realm.json:ro
+volumes:
+  haven-db:

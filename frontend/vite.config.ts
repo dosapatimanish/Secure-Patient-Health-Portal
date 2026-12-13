@@ -20,7 +20,7 @@ function dropMockWorker(): Plugin {
   };
 }
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   plugins: [
     react(),
     mockApi(),
@@ -45,7 +45,12 @@ export default defineConfig({
     }),
   ],
   // Keycloak only accepts redirects to these exact origins.
-  server: { port: 5173, strictPort: true },
+  server: {
+    port: 5173,
+    strictPort: true,
+    // `--mode api` sends API calls to the Spring Boot backend.
+    proxy: mode === "api" ? { "/api": "http://127.0.0.1:8090" } : undefined,
+  },
   preview: { port: 4173, strictPort: true },
   test: { environment: "jsdom" },
-});
+}));

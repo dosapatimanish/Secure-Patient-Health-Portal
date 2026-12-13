@@ -31,3 +31,6 @@ coverage/
 
 # Local secrets
 .env
+
+# Backend
+target/

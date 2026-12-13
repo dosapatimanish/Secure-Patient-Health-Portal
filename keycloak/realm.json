@@ -40,7 +40,19 @@
       "attributes": {
         "pkce.code.challenge.method": "S256",
         "post.logout.redirect.uris": "http://localhost:5173/*##http://localhost:4173/*"
-      }
+      },
+      "protocolMappers": [
+        {
+          "name": "haven-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "haven-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
     }
   ],
   "users": [
@@ -60,7 +72,8 @@
           "value": "Demo-22N4hNTX",
           "temporary": false
         }
-      ]
+      ],
+      "id": "11111111-1111-4111-8111-111111111111"
     },
     {
       "username": "doctor",
@@ -78,7 +91,8 @@
           "value": "Demo-NjvAuNUN",
           "temporary": false
         }
-      ]
+      ],
+      "id": "22222222-2222-4222-8222-222222222222"
     },
     {
       "username": "admin",
@@ -96,7 +110,8 @@
           "value": "Demo-OA75du5t",
           "temporary": false
         }
-      ]
+      ],
+      "id": "33333333-3333-4333-8333-333333333333"
     }
   ]
 }

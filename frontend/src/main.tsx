@@ -14,10 +14,10 @@ const root = createRoot(document.getElementById("root")!);
 // The idle timeout may have passed while the portal was closed.
 if (Date.now() - lastActivity() >= idleLimit) void clearCache().catch(() => {});
 
-// The mock API runs in the browser in development only. The condition is fixed
-// at build time, so none of it is included in the production bundle.
+// The mock API runs in the browser in development only, and not with the real
+// backend (`npm run dev:api`). None of it is in the production bundle.
 async function startMock() {
-  if (!import.meta.env.DEV) return;
+  if (!import.meta.env.DEV || import.meta.env.VITE_MOCK === "false") return;
   const [{ setupWorker }, { handlers }] = await Promise.all([
     import("msw/browser"),
     import("./shared/mock"),
